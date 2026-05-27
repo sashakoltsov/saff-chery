@@ -1,0 +1,1554 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Generative Shape Tool - Canvas</title>
+    <style>
+        :root {
+            --bg-color: #121212;
+            --panel-bg: #1a1a1a;
+            --panel-border: #2a2a2a;
+            --text-main: #eeeeee;
+            --text-muted: #888888;
+            --accent: #ffffff;
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            display: flex;
+            flex-direction: row;
+            height: 100vh;
+            width: 100vw;
+            overflow: hidden;
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+        }
+
+        /* Delicate Left Panel */
+        #sidebar {
+            width: 280px;
+            min-width: 280px;
+            background: var(--panel-bg);
+            border-right: 1px solid var(--panel-border);
+            display: flex;
+            flex-direction: column;
+            box-sizing: border-box;
+            z-index: 10;
+        }
+
+        .logo-wrapper {
+            position: sticky;
+            top: 0;
+            background: var(--panel-bg);
+            z-index: 100;
+            padding: 30px 24px 20px 24px;
+            border-bottom: 1px solid var(--panel-border);
+            display: flex;
+            justify-content: center;
+        }
+
+        .logo-wrapper svg {
+            width: 100%;
+            height: auto;
+            max-width: 180px;
+        }
+
+        .sidebar-scroll-area {
+            flex-grow: 1;
+            overflow-y: auto;
+            padding: 24px;
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+        }
+
+        /* Accordion Sections */
+        .section {
+            display: flex;
+            flex-direction: column;
+            border-bottom: 1px solid var(--panel-border);
+        }
+
+        .section:last-child {
+            border-bottom: none;
+        }
+
+        .section-title {
+            font-size: 11px;
+            font-weight: 700;
+            color: var(--text-main);
+            letter-spacing: 1.5px;
+            text-transform: uppercase;
+            padding-bottom: 16px;
+            cursor: pointer;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            user-select: none;
+            transition: color 0.2s;
+        }
+
+        .section-title:hover {
+            color: var(--text-muted);
+        }
+
+        .section-title .arrow {
+            font-size: 8px;
+            transition: transform 0.3s ease;
+        }
+
+        .section-content {
+            display: none; /* Collapsed by default */
+            flex-direction: column;
+            gap: 20px;
+            padding-bottom: 24px;
+        }
+
+        .section.active .section-content {
+            display: flex;
+        }
+
+        .section.active .section-title .arrow {
+            transform: rotate(180deg);
+        }
+
+        /* Added for checkboxes */
+        .checkbox-label {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            cursor: pointer;
+            font-size: 11px;
+            color: var(--text-main);
+            font-weight: 500;
+        }
+        .checkbox-label input {
+            accent-color: var(--accent);
+            cursor: pointer;
+            width: 14px;
+            height: 14px;
+            margin: 0;
+        }
+
+        .control-group {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .label-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        label {
+            font-size: 10px;
+            font-weight: 600;
+            letter-spacing: 1.2px;
+            text-transform: uppercase;
+            color: var(--text-muted);
+        }
+
+        span.val {
+            color: var(--accent);
+            font-size: 11px;
+            font-family: monospace;
+            font-weight: 400;
+        }
+
+        /* Custom Select */
+        .select-input {
+            width: 100%;
+            background: #222;
+            color: var(--text-main);
+            border: 1px solid var(--panel-border);
+            border-radius: 6px;
+            padding: 8px 10px;
+            font-size: 12px;
+            font-family: inherit;
+            outline: none;
+            cursor: pointer;
+            appearance: none;
+        }
+        .select-input:focus {
+            border-color: var(--text-muted);
+        }
+
+        /* Buttons */
+        .btn-group {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+
+        .btn {
+            flex: 1;
+            min-width: 45%;
+            background: #2a2a2a;
+            color: var(--text-main);
+            border: 1px solid var(--panel-border);
+            border-radius: 6px;
+            padding: 8px 0;
+            font-size: 10px;
+            font-weight: 600;
+            letter-spacing: 0.5px;
+            text-transform: uppercase;
+            cursor: pointer;
+            transition: all 0.2s;
+            text-align: center;
+        }
+        
+        .btn:hover {
+            background: #3a3a3a;
+            border-color: #555;
+        }
+
+        .btn.primary {
+            background: #3a3a3a;
+            border-color: #555;
+            padding: 12px 0;
+            width: 100%;
+        }
+
+        #btnAIGenerate {
+            flex: none;
+            background: transparent;
+            border: 1px solid var(--text-muted);
+            color: var(--text-main);
+            height: 36px;
+            min-height: 36px;
+            border-radius: 18px;
+            padding: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-top: 16px;
+            margin-bottom: 8px;
+            width: 100%;
+            transition: background-color 0.2s, border-color 0.2s, transform 0.2s;
+            font-weight: 700;
+            font-size: 10px;
+            letter-spacing: 1px;
+            cursor: pointer;
+            text-transform: uppercase;
+        }
+
+        #btnAIGenerate:hover {
+            background-color: rgba(255, 255, 255, 0.05);
+            border-color: var(--text-main);
+            transform: scale(0.98);
+        }
+
+        #btnRandomise {
+            flex: none; 
+            background-color: #FB4229;
+            border: none;
+            color: #ffffff;
+            height: 36px;
+            min-height: 36px; 
+            border-radius: 18px; 
+            padding: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-bottom: 24px;
+            width: 100%;
+            transition: background-color 0.2s, transform 0.2s;
+            font-weight: 700;
+            font-size: 10px;
+            letter-spacing: 1px;
+            cursor: pointer;
+            text-transform: uppercase;
+        }
+        
+        #btnRandomise:hover {
+            background-color: #e23b24;
+            transform: scale(0.98);
+        }
+
+        /* Minimalist Sliders */
+        input[type="range"] {
+            -webkit-appearance: none;
+            width: 100%;
+            background: transparent;
+            margin: 0;
+            cursor: pointer;
+        }
+
+        input[type="range"]:focus {
+            outline: none;
+        }
+
+        input[type="range"]::-webkit-slider-runnable-track {
+            width: 100%;
+            height: 2px;
+            background: #333;
+            border-radius: 1px;
+        }
+
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            height: 12px;
+            width: 12px;
+            border-radius: 50%;
+            background: var(--accent);
+            margin-top: -5px;
+            transition: transform 0.1s ease;
+        }
+
+        input[type="range"]::-webkit-slider-thumb:hover {
+            transform: scale(1.2);
+        }
+
+        /* Full Bleed Canvas Area */
+        #canvas-container {
+            flex-grow: 1;
+            position: relative;
+            background-color: var(--bg-color);
+            overflow: hidden;
+        }
+
+        canvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: block;
+        }
+        
+        @media (max-width: 768px) {
+            body {
+                flex-direction: column;
+            }
+            #sidebar {
+                width: 100%;
+                min-width: 100%;
+                height: 50vh;
+                border-right: none;
+                border-bottom: 1px solid var(--panel-border);
+            }
+            #canvas-container {
+                height: 50vh;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- SVG Filter for corner smoothing -->
+    <svg style="position: absolute; width: 0; height: 0; pointer-events: none;">
+        <defs>
+            <filter id="metaball">
+                <feGaussianBlur id="metaballBlur" in="SourceGraphic" stdDeviation="0" result="blur" />
+                <feColorMatrix in="blur" mode="matrix" values="
+                    1 0 0 0 0  
+                    0 1 0 0 0  
+                    0 0 1 0 0  
+                    0 0 0 18 -7" result="goo" />
+            </filter>
+        </defs>
+    </svg>
+
+    <div id="sidebar">
+        <div class="logo-wrapper">
+            <svg viewBox="0 0 1405 469" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <path d="M1171.6 59.9416H1171.62C1071.6 29.953 945.626 9.42802 806.344 2.539C773.755 0.923271 740.456 0.0532656 706.589 0H698.429C664.562 0.0710208 631.281 0.923271 598.709 2.539C459.392 9.41026 333.434 29.9175 233.413 59.9238C90.1044 102.82 0 165.088 0 234.387C0 293.05 64.6644 346.724 171.463 387.845C214.821 404.517 265.151 419.165 320.927 431.203C366.29 441.022 415.307 449.154 467.109 455.279C540.697 464.015 619.944 468.773 702.509 468.773C785.073 468.773 864.285 464.015 937.891 455.279C989.711 449.154 1038.71 441.022 1084.07 431.203C1139.85 419.165 1190.18 404.517 1233.54 387.845C1340.37 346.742 1405 293.068 1405 234.387C1405 165.106 1314.9 102.82 1171.6 59.9416ZM291.69 300.685C262.454 321.884 224.028 326.092 191.155 311.178C129.471 283.178 93.6525 249.78 93.6525 213.933C93.6525 168.959 150.05 127.82 243.205 96.3575C344.327 62.232 488.753 39.4343 651.31 35.4749C653.492 35.4039 655.638 35.3684 657.82 35.3506C667.631 35.1198 677.441 34.9778 687.358 34.9245C680.724 35.9543 674.337 37.6411 668.234 39.9137C668.163 39.9492 668.074 39.9492 668.003 39.9847C665.963 40.7837 663.905 41.6005 661.918 42.5237C661.812 42.4527 661.723 42.3994 661.617 42.3284C637.224 52.1115 604.244 74.5009 593.582 81.9403L591.772 83.2364C590.708 83.9999 590.122 84.426 590.122 84.426L330.294 272.702L291.69 300.685ZM948.304 377.778C873.12 387.561 789.952 392.994 702.527 392.994C615.101 392.994 531.916 387.579 456.749 377.778C388.075 365.385 421.161 318.777 439.132 298.767C439.292 298.572 439.469 298.376 439.7 298.163C444.064 293.334 447.435 290.156 448.02 289.623C448.091 289.552 448.127 289.517 448.127 289.517C459.8 277.674 471.722 265.867 483.874 254.13C524.092 215.246 564.736 178.99 605.113 145.717C617.603 135.401 630.092 125.352 642.528 115.622C642.528 115.622 642.563 115.586 642.634 115.551C642.705 115.48 642.759 115.427 642.901 115.32C643.504 114.823 644.817 113.758 646.732 112.373C656.277 105.271 680.564 88.9891 702.544 89.0602C724.49 88.9891 748.776 105.271 758.321 112.373C758.818 112.71 759.243 113.03 759.634 113.367C760.024 113.669 760.432 113.971 760.716 114.202C761.212 114.574 761.603 114.894 761.869 115.125C762.064 115.249 762.206 115.391 762.295 115.462C762.419 115.569 762.49 115.622 762.49 115.622C774.908 125.352 787.398 135.401 799.922 145.717C840.264 178.99 880.908 215.229 921.126 254.13C933.278 265.867 945.218 277.674 956.873 289.517C956.873 289.517 956.909 289.552 956.98 289.623C957.051 289.694 957.175 289.783 957.317 289.96C958.399 290.955 961.415 293.867 965.176 298.003L965.211 298.039C983.058 317.623 1017.76 365.207 948.304 377.778ZM1213.86 311.178C1180.99 326.11 1142.56 321.884 1113.33 300.685L1074.72 272.702L814.895 84.426C814.895 84.426 814.594 84.2307 814.044 83.8046L813.246 83.2364L811.436 81.9403C800.756 74.5009 767.776 52.1115 743.401 42.3284C743.294 42.3994 743.206 42.4527 743.099 42.5237C741.183 41.636 739.232 40.8015 737.245 40.0735C737.085 40.0025 736.943 39.9492 736.784 39.9137C730.663 37.6233 724.294 35.9366 717.677 34.9245C727.594 34.9955 737.405 35.1198 747.18 35.3506H747.215C749.397 35.3861 751.508 35.4216 753.69 35.4749C916.23 39.4521 1060.64 62.1965 1161.76 96.3575H1161.79C1254.95 127.802 1311.35 168.959 1311.35 213.933C1311.35 249.78 1275.53 283.178 1213.86 311.178Z" fill="white"/>
+            </svg>
+        </div>
+        
+        <div class="sidebar-scroll-area">
+            
+            <div class="section">
+                <div class="section-title">Base Element <span class="arrow">▼</span></div>
+                <div class="section-content">
+                    <div class="control-group">
+                        <div class="label-row">
+                            <label for="countSlider">Base Amount</label>
+                            <span id="countVal" class="val">5</span>
+                        </div>
+                        <input type="range" id="countSlider" min="1" max="12" value="5">
+                    </div>
+                    
+                    <div class="control-group">
+                        <div class="label-row">
+                            <label for="rotSlider">Rotation Offset</label>
+                            <span id="rotVal" class="val">180°</span>
+                        </div>
+                        <input type="range" id="rotSlider" min="0" max="360" step="0.1" value="180">
+                    </div>
+                    
+                    <div class="control-group">
+                        <div class="label-row">
+                            <label for="spreadSlider">Spacing Offset</label>
+                            <span id="spreadVal" class="val">0</span>
+                        </div>
+                        <input type="range" id="spreadSlider" min="-50" max="100" value="0">
+                    </div>
+                </div>
+            </div>
+
+            <div class="section">
+                <div class="section-title">Group Settings <span class="arrow">▼</span></div>
+                <div class="section-content">
+                    <div class="control-group">
+                        <div class="label-row">
+                            <label for="groupRotSlider">Overall Rotation</label>
+                            <span id="groupRotVal" class="val">0°</span>
+                        </div>
+                        <input type="range" id="groupRotSlider" min="0" max="360" value="0">
+                    </div>
+
+                    <div class="control-group">
+                        <div class="label-row">
+                            <label for="smoothSlider">Corner Smoothing</label>
+                            <span id="smoothVal" class="val">0</span>
+                        </div>
+                        <input type="range" id="smoothSlider" min="0" max="40" value="0">
+                    </div>
+                </div>
+            </div>
+
+            <div class="section">
+                <div class="section-title">Kaleidoscope <span class="arrow">▼</span></div>
+                <div class="section-content">
+                    <div class="control-group">
+                        <div class="label-row"><label for="kalMode">Kaleidoscope Mode</label></div>
+                        <select id="kalMode" class="select-input">
+                            <option value="none">None</option>
+                            <option value="local" selected>Local (Crop to Mask)</option>
+                            <option value="global">Global (Radial Mirrors)</option>
+                        </select>
+                    </div>
+
+                    <!-- Local Controls -->
+                    <div class="control-group" id="kalLocalSection">
+                        <div class="label-row">
+                            <label for="kalSidesSlider" title="Changes the clipping mask and overrides the grid to prevent gaps.">Mask Shape (Sides)</label>
+                            <span id="kalSidesVal" class="val">4 (Square)</span>
+                        </div>
+                        <input type="range" id="kalSidesSlider" min="3" max="6" value="4">
+                    </div>
+
+                    <!-- Global Controls -->
+                    <div class="control-group" id="kalGlobalSection" style="display: none;">
+                        <div class="label-row">
+                            <label for="kalMirrorsSlider">Number of Rays (Mirrors)</label>
+                            <span id="kalMirrorsVal" class="val">6</span>
+                        </div>
+                        <input type="range" id="kalMirrorsSlider" min="2" max="24" value="6">
+                    </div>
+                </div>
+            </div>
+
+            <div class="section">
+                <div class="section-title">Pattern Grid <span class="arrow">▼</span></div>
+                <div class="section-content">
+                    <div class="control-group">
+                        <div class="label-row">
+                            <label for="masterScaleSlider">Master Scale (Zoom)</label>
+                            <span id="masterScaleVal" class="val">100%</span>
+                        </div>
+                        <input type="range" id="masterScaleSlider" min="10" max="400" value="100">
+                    </div>
+
+                    <div class="control-group" id="gridTypeControl">
+                        <div class="label-row">
+                            <label for="tileTypeSelect">Tile Type</label>
+                        </div>
+                        <select id="tileTypeSelect" class="select-input">
+                            <option value="grid">Grid</option>
+                            <option value="brickRow">Brick by Row</option>
+                            <option value="brickCol">Brick by Column</option>
+                            <option value="hexRow">Hex by Row</option>
+                            <option value="hexCol">Hex by Column</option>
+                        </select>
+                        <span style="font-size: 9px; color: var(--text-muted); margin-top: -6px;">*Overridden when Local Kaleidoscope is active</span>
+                    </div>
+
+                    <div class="control-group">
+                        <div class="label-row">
+                            <label for="densitySlider">Grid Spacing</label>
+                            <span id="densityVal" class="val">120</span>
+                        </div>
+                        <input type="range" id="densitySlider" min="20" max="600" value="120">
+                    </div>
+
+                    <div class="control-group">
+                        <div class="label-row">
+                            <label for="scaleSlider">Group Scale</label>
+                            <span id="scaleVal" class="val">100%</span>
+                        </div>
+                        <input type="range" id="scaleSlider" min="10" max="300" value="100">
+                    </div>
+                </div>
+            </div>
+
+            <div class="section">
+                <div class="section-title">Alternation <span class="arrow">▼</span></div>
+                <div class="section-content">
+                    <div class="control-group">
+                        <div class="label-row"><label for="altMode">Apply To</label></div>
+                        <select id="altMode" class="select-input">
+                            <option value="none">None</option>
+                            <option value="checker">Checkerboard</option>
+                            <option value="cols">Alternating Columns</option>
+                            <option value="rows">Alternating Rows</option>
+                        </select>
+                    </div>
+                    <div class="control-group">
+                        <div class="label-row">
+                            <label for="altRotSlider">Add Rotation</label>
+                            <span id="altRotVal" class="val">0°</span>
+                        </div>
+                        <input type="range" id="altRotSlider" min="0" max="360" value="0">
+                    </div>
+                    <div class="control-group" style="flex-direction: row; gap: 16px;">
+                        <label class="checkbox-label">
+                            <input type="checkbox" id="altFlipX"> Flip X
+                        </label>
+                        <label class="checkbox-label">
+                            <input type="checkbox" id="altFlipY"> Flip Y
+                        </label>
+                    </div>
+                </div>
+            </div>
+
+            <div class="section">
+                <div class="section-title">Pattern Variance <span class="arrow">▼</span></div>
+                <div class="section-content">
+                    
+                    <!-- Count Variance -->
+                    <div class="control-group">
+                        <div class="label-row"><label for="countVarType">Amount Pattern</label></div>
+                        <select id="countVarType" class="select-input">
+                            <option value="none">None</option>
+                            <option value="lr">Left to Right</option>
+                            <option value="circular">Circular</option>
+                            <option value="noise">Noise Clusters</option>
+                        </select>
+                    </div>
+                    <div class="control-group">
+                        <div class="label-row">
+                            <label for="countVarIntensity">Amount Variance</label>
+                            <span id="countVarIntVal" class="val">±0</span>
+                        </div>
+                        <input type="range" id="countVarIntensity" min="0" max="10" value="0">
+                    </div>
+                    <div class="control-group">
+                        <div class="label-row">
+                            <label for="countVarNoiseSize">Amount Noise Size</label>
+                            <span id="countVarNoiseVal" class="val">50</span>
+                        </div>
+                        <input type="range" id="countVarNoiseSize" min="10" max="300" value="50">
+                    </div>
+                    <div style="height: 12px; border-bottom: 1px dashed #333;"></div>
+
+                    <!-- Scale Variance -->
+                    <div class="control-group">
+                        <div class="label-row"><label for="scaleVarType">Scale Pattern</label></div>
+                        <select id="scaleVarType" class="select-input">
+                            <option value="none">None</option>
+                            <option value="lr">Left to Right</option>
+                            <option value="circular">Circular</option>
+                            <option value="noise">Noise Clusters</option>
+                        </select>
+                    </div>
+                    <div class="control-group">
+                        <div class="label-row">
+                            <label for="scaleVarIntensity">Scale Variance Amount</label>
+                            <span id="scaleVarIntVal" class="val">0%</span>
+                        </div>
+                        <input type="range" id="scaleVarIntensity" min="0" max="200" value="0">
+                    </div>
+                    <div class="control-group">
+                        <div class="label-row">
+                            <label for="scaleVarNoiseSize">Scale Noise Size</label>
+                            <span id="scaleVarNoiseVal" class="val">50</span>
+                        </div>
+                        <input type="range" id="scaleVarNoiseSize" min="10" max="300" value="50">
+                    </div>
+                    <div style="height: 12px; border-bottom: 1px dashed #333;"></div>
+
+                    <!-- Rotation Variance -->
+                    <div class="control-group">
+                        <div class="label-row"><label for="rotVarType">Rotation Pattern</label></div>
+                        <select id="rotVarType" class="select-input">
+                            <option value="none">None</option>
+                            <option value="lr">Across Canvas</option>
+                            <option value="center">Around Center</option>
+                            <option value="noise">Noise Clusters</option>
+                        </select>
+                    </div>
+                    <div class="control-group">
+                        <div class="label-row">
+                            <label for="rotVarIntensity">Rotation Variance</label>
+                            <span id="rotVarIntVal" class="val">0°</span>
+                        </div>
+                        <input type="range" id="rotVarIntensity" min="0" max="360" value="0">
+                    </div>
+                    <div class="control-group">
+                        <div class="label-row">
+                            <label for="rotVarNoiseSize">Rotation Noise Size</label>
+                            <span id="rotVarNoiseVal" class="val">50</span>
+                        </div>
+                        <input type="range" id="rotVarNoiseSize" min="10" max="300" value="50">
+                    </div>
+                </div>
+            </div>
+
+            <div class="section">
+                <div class="section-title">Colors <span class="arrow">▼</span></div>
+                <div class="section-content">
+                    <div class="control-group">
+                        <div class="label-row">
+                            <label for="bgColorPicker">Background</label>
+                        </div>
+                        <input type="color" id="bgColorPicker" value="#121212" style="width: 100%; height: 28px; border: none; border-radius: 4px; cursor: pointer; padding: 0; background: none;">
+                    </div>
+                    <div class="control-group">
+                        <div class="label-row">
+                            <label for="fgColorPicker">Shapes (Foreground)</label>
+                        </div>
+                        <input type="color" id="fgColorPicker" value="#ffffff" style="width: 100%; height: 28px; border: none; border-radius: 4px; cursor: pointer; padding: 0; background: none;">
+                    </div>
+                    <button id="btnInvertColors" class="btn">Invert Colors</button>
+                </div>
+            </div>
+
+            <div class="section">
+                <div class="section-title">Animation <span class="arrow">▼</span></div>
+                <div class="section-content">
+                    <button id="btnToggleAnim" class="btn primary" style="display:flex; justify-content:center; align-items:center; gap:8px;">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg> Pause Animation
+                    </button>
+
+                    <div class="control-group">
+                        <div class="label-row">
+                            <label for="animMasterSpeed">Overall Speed</label>
+                            <span id="animMasterSpeedVal" class="val">50</span>
+                        </div>
+                        <input type="range" id="animMasterSpeed" min="1" max="100" value="50">
+                    </div>
+
+                    <div class="control-group">
+                        <div class="label-row"><label for="animBaseRot">Base Element Rotation</label></div>
+                        <select id="animBaseRot" class="select-input">
+                            <option value="none">None</option>
+                            <option value="uniform" selected>Uniform</option>
+                            <option value="noise">Noise-based</option>
+                        </select>
+                    </div>
+
+                    <div class="control-group">
+                        <div class="label-row"><label for="animGroupScale">Group Size (Scale)</label></div>
+                        <select id="animGroupScale" class="select-input">
+                            <option value="none" selected>None</option>
+                            <option value="noise">Noise-based</option>
+                        </select>
+                    </div>
+
+                    <div id="animNoiseControls" style="display: none; flex-direction: column; gap: 20px; border-top: 1px dashed var(--panel-border); padding-top: 20px; margin-top: 4px;">
+                        <div class="control-group">
+                            <div class="label-row">
+                                <label for="animNoiseSize">Noise Size</label>
+                                <span id="animNoiseSizeVal" class="val">50</span>
+                            </div>
+                            <input type="range" id="animNoiseSize" min="10" max="300" value="50">
+                        </div>
+                        <div class="control-group">
+                            <div class="label-row">
+                                <label for="animNoiseSpeed">Noise Change Speed</label>
+                                <span id="animNoiseSpeedVal" class="val">50</span>
+                            </div>
+                            <input type="range" id="animNoiseSpeed" min="1" max="100" value="50">
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="section">
+                <div class="section-title">Presets & Export <span class="arrow">▼</span></div>
+                <div class="section-content">
+                    <div class="btn-group">
+                        <button id="btnSave" class="btn">Save Preset</button>
+                        <button id="btnLoad" class="btn">Load Preset</button>
+                        <input type="file" id="fileInput" accept=".json" style="display: none;">
+                    </div>
+                    <div style="height: 8px;"></div>
+                    <div class="btn-group">
+                        <button id="btnExportPNG" class="btn">Download PNG</button>
+                        <button id="btnExportSVG" class="btn">Download SVG</button>
+                        <button id="btnCopySVG" class="btn" style="min-width: 100%;">Copy SVG code</button>
+                    </div>
+                </div>
+            </div>
+            
+            <button id="btnAIGenerate" class="btn">✨ Generate with AI</button>
+            <button id="btnRandomise" class="btn">Randomise Pattern</button>
+            
+        </div>
+    </div>
+
+    <div id="canvas-container">
+        <canvas id="generativeCanvas"></canvas>
+    </div>
+
+    <script>
+        // Setup accordions
+        document.querySelectorAll('.section-title').forEach(title => {
+            title.addEventListener('click', () => {
+                const section = title.parentElement;
+                section.classList.toggle('active');
+            });
+        });
+
+        const canvas = document.getElementById('generativeCanvas');
+        const ctx = canvas.getContext('2d');
+        const container = document.getElementById('canvas-container');
+        
+        const pathData = "M58.044 35.4706C50.4067 36.2505 42.7424 36.627 35.0513 36.5463C27.1988 36.5463 19.669 36.3581 11.8434 35.5244C9.2618 35.2555 6.33055 35.0404 3.80269 34.4756C1.92025 34.0454 1.00593 33.4537 0.0378176 31.8402C-0.150427 29.7695 0.360498 28.398 1.65132 26.7307C3.45309 24.418 5.92716 22.1053 8.07852 20.0615C12.8922 15.4091 17.8942 10.9451 23.0574 6.66923C26.4189 3.89934 29.8074 0.64541 34.2445 0C34.4866 0 34.7286 0 34.9975 0C38.9507 0.268921 43.9257 4.81367 46.9914 7.34153C51.6975 11.2678 56.2691 15.3554 60.6794 19.6043C63.3149 22.1322 66.4612 24.9021 68.3706 28.0215C69.1504 29.2855 69.2042 30.388 69.1235 31.8402C68.263 33.2655 67.4294 33.9378 65.789 34.3681C63.288 35.0135 60.6257 35.2017 58.0709 35.4706H58.044Z";
+        const shapePath = new Path2D(pathData);
+        const pathCenterX = -34.5; 
+        const pathCenterY = -18.25;
+        
+        // Base
+        const countSlider = document.getElementById('countSlider');
+        const rotSlider = document.getElementById('rotSlider');
+        const spreadSlider = document.getElementById('spreadSlider');
+        const countVal = document.getElementById('countVal');
+        const rotVal = document.getElementById('rotVal');
+        const spreadVal = document.getElementById('spreadVal');
+
+        // Group
+        const groupRotSlider = document.getElementById('groupRotSlider');
+        const smoothSlider = document.getElementById('smoothSlider');
+        const groupRotVal = document.getElementById('groupRotVal');
+        const smoothVal = document.getElementById('smoothVal');
+        const metaballBlur = document.getElementById('metaballBlur');
+
+        // Kaleidoscope
+        const kalMode = document.getElementById('kalMode');
+        const kalSidesSlider = document.getElementById('kalSidesSlider');
+        const kalMirrorsSlider = document.getElementById('kalMirrorsSlider');
+        const kalSidesVal = document.getElementById('kalSidesVal');
+        const kalMirrorsVal = document.getElementById('kalMirrorsVal');
+        const kalLocalSection = document.getElementById('kalLocalSection');
+        const kalGlobalSection = document.getElementById('kalGlobalSection');
+
+        // Grid
+        const masterScaleSlider = document.getElementById('masterScaleSlider');
+        const tileTypeSelect = document.getElementById('tileTypeSelect');
+        const densitySlider = document.getElementById('densitySlider');
+        const scaleSlider = document.getElementById('scaleSlider');
+        const masterScaleVal = document.getElementById('masterScaleVal');
+        const densityVal = document.getElementById('densityVal');
+        const scaleVal = document.getElementById('scaleVal');
+
+        // Alternation
+        const altMode = document.getElementById('altMode');
+        const altRotSlider = document.getElementById('altRotSlider');
+        const altFlipX = document.getElementById('altFlipX');
+        const altFlipY = document.getElementById('altFlipY');
+        const altRotVal = document.getElementById('altRotVal');
+
+        // Colors
+        const bgColorPicker = document.getElementById('bgColorPicker');
+        const fgColorPicker = document.getElementById('fgColorPicker');
+        const btnInvertColors = document.getElementById('btnInvertColors');
+
+        // Variances
+        const countVarType = document.getElementById('countVarType');
+        const countVarIntensity = document.getElementById('countVarIntensity');
+        const countVarNoiseSize = document.getElementById('countVarNoiseSize');
+        const countVarIntVal = document.getElementById('countVarIntVal');
+        const countVarNoiseVal = document.getElementById('countVarNoiseVal');
+
+        const scaleVarType = document.getElementById('scaleVarType');
+        const scaleVarIntensity = document.getElementById('scaleVarIntensity');
+        const scaleVarNoiseSize = document.getElementById('scaleVarNoiseSize');
+        const scaleVarIntVal = document.getElementById('scaleVarIntVal');
+        const scaleVarNoiseVal = document.getElementById('scaleVarNoiseVal');
+
+        const rotVarType = document.getElementById('rotVarType');
+        const rotVarIntensity = document.getElementById('rotVarIntensity');
+        const rotVarNoiseSize = document.getElementById('rotVarNoiseSize');
+        const rotVarIntVal = document.getElementById('rotVarIntVal');
+        const rotVarNoiseVal = document.getElementById('rotVarNoiseVal');
+
+        // Animation
+        const btnToggleAnim = document.getElementById('btnToggleAnim');
+        const animMasterSpeed = document.getElementById('animMasterSpeed');
+        const animMasterSpeedVal = document.getElementById('animMasterSpeedVal');
+        const animBaseRot = document.getElementById('animBaseRot');
+        const animGroupScale = document.getElementById('animGroupScale');
+        const animNoiseControls = document.getElementById('animNoiseControls');
+        const animNoiseSize = document.getElementById('animNoiseSize');
+        const animNoiseSizeVal = document.getElementById('animNoiseSizeVal');
+        const animNoiseSpeed = document.getElementById('animNoiseSpeed');
+        const animNoiseSpeedVal = document.getElementById('animNoiseSpeedVal');
+
+        let isAnimating = true;
+        let animFrameId = null;
+        let globalTime = 0; // Time tracked for smooth 3D noise (Z axis)
+        let uniformRotTracker = 0; // Tracks smooth uniform rotation independent of slider position
+
+        const playIcon = '<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg> Play Animation';
+        const pauseIcon = '<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg> Pause Animation';
+
+        // Buttons
+        const btnSave = document.getElementById('btnSave');
+        const btnLoad = document.getElementById('btnLoad');
+        const fileInput = document.getElementById('fileInput');
+        const btnRandomise = document.getElementById('btnRandomise');
+        const btnAIGenerate = document.getElementById('btnAIGenerate');
+        const btnExportPNG = document.getElementById('btnExportPNG');
+        const btnExportSVG = document.getElementById('btnExportSVG');
+        const btnCopySVG = document.getElementById('btnCopySVG');
+
+        const degToRad = (degrees) => degrees * (Math.PI / 180);
+
+        // Smooth 3D Noise for organic boiling animation
+        function random3(x, y, z) {
+            let n = Math.sin(x * 12.9898 + y * 78.233 + z * 37.719) * 43758.5453;
+            return n - Math.floor(n);
+        }
+
+        function smoothNoise3(x, y, z) {
+            const ix = Math.floor(x); const iy = Math.floor(y); const iz = Math.floor(z);
+            const fx = x - ix; const fy = y - iy; const fz = z - iz;
+            const u = fx * fx * (3.0 - 2.0 * fx);
+            const v = fy * fy * (3.0 - 2.0 * fy);
+            const w = fz * fz * (3.0 - 2.0 * fz);
+
+            const a = random3(ix, iy, iz);
+            const b = random3(ix + 1, iy, iz);
+            const c = random3(ix, iy + 1, iz);
+            const d = random3(ix + 1, iy + 1, iz);
+            const e = random3(ix, iy, iz + 1);
+            const f = random3(ix + 1, iy, iz + 1);
+            const g = random3(ix, iy + 1, iz + 1);
+            const h = random3(ix + 1, iy + 1, iz + 1);
+
+            const mix1 = a + u * (b - a);
+            const mix2 = c + u * (d - c);
+            const mix3 = e + u * (f - e);
+            const mix4 = g + u * (h - g);
+            const mix5 = mix1 + v * (mix2 - mix1);
+            const mix6 = mix3 + v * (mix4 - mix3);
+
+            return mix5 + w * (mix6 - mix5);
+        }
+
+        // Handle Kaleidoscope UI Toggles
+        kalMode.addEventListener('change', () => {
+            kalLocalSection.style.display = kalMode.value === 'local' ? 'flex' : 'none';
+            kalGlobalSection.style.display = kalMode.value === 'global' ? 'flex' : 'none';
+            document.getElementById('gridTypeControl').style.opacity = kalMode.value === 'local' ? '0.4' : '1';
+            draw();
+        });
+
+        // Animation UI toggles
+        function updateAnimUI() {
+            animMasterSpeedVal.textContent = animMasterSpeed.value;
+            animNoiseSizeVal.textContent = animNoiseSize.value;
+            animNoiseSpeedVal.textContent = animNoiseSpeed.value;
+            if (animBaseRot.value === 'noise' || animGroupScale.value === 'noise') {
+                animNoiseControls.style.display = 'flex';
+            } else {
+                animNoiseControls.style.display = 'none';
+            }
+        }
+        animBaseRot.addEventListener('change', updateAnimUI);
+        animGroupScale.addEventListener('change', updateAnimUI);
+
+        // Animation Loop Logic
+        btnToggleAnim.addEventListener('click', () => {
+            isAnimating = !isAnimating;
+            if (isAnimating) {
+                btnToggleAnim.innerHTML = pauseIcon;
+                runAnimation();
+            } else {
+                btnToggleAnim.innerHTML = playIcon;
+                cancelAnimationFrame(animFrameId);
+            }
+        });
+
+        function runAnimation() {
+            if (!isAnimating) return;
+            const speedMultiplier = parseInt(animMasterSpeed.value) / 50; 
+            
+            globalTime += speedMultiplier * 0.05;
+
+            // Always increment uniform rotation so it continually drives forward (clockwise)
+            uniformRotTracker += 0.45 * speedMultiplier;
+
+            draw();
+            animFrameId = requestAnimationFrame(runAnimation);
+        }
+
+        function resizeCanvas() {
+            const rect = container.getBoundingClientRect();
+            const dpr = window.devicePixelRatio || 1;
+            canvas.width = rect.width * dpr;
+            canvas.height = rect.height * dpr;
+            draw();
+        }
+
+        // Core Drawing Logic isolated so it can be used natively or output to SVG
+        function renderPattern(context, isSVG = false) {
+            let svgBuilder = []; // Used if isSVG is true
+
+            const count = parseInt(countSlider.value);
+            const rotationOffset = parseFloat(rotSlider.value);
+            const extraSpread = parseInt(spreadSlider.value);
+            const groupRot = parseInt(groupRotSlider.value);
+            
+            let tileType = tileTypeSelect.value;
+            const density = parseInt(densitySlider.value);
+            const masterScale = parseInt(masterScaleSlider.value) / 100;
+            const scale = parseInt(scaleSlider.value) / 100;
+            
+            const kMode = kalMode.value;
+            const kalSides = parseInt(kalSidesSlider.value);
+            const kalMirrors = parseInt(kalMirrorsSlider.value);
+
+            const aMode = altMode.value;
+            const altRot = parseInt(altRotSlider.value);
+            const doFlipX = altFlipX.checked;
+            const doFlipY = altFlipY.checked;
+
+            const cVarType = countVarType.value;
+            const cVarInt = parseInt(countVarIntensity.value);
+            const cVarNoise = parseInt(countVarNoiseSize.value);
+
+            const svType = scaleVarType.value;
+            const svInt = parseInt(scaleVarIntensity.value);
+            const svNoise = parseInt(scaleVarNoiseSize.value);
+            
+            const rvType = rotVarType.value;
+            const rvInt = parseInt(rotVarIntensity.value);
+            const rvNoise = parseInt(rotVarNoiseSize.value);
+            
+            const fgColor = fgColorPicker.value;
+
+            // Base metrics
+            const shapeWidth = 72;
+            const autoSpread = count <= 1 ? 0 : (count * shapeWidth) / (2 * Math.PI);
+            const finalSpread = autoSpread + extraSpread;
+
+            const rect = container.getBoundingClientRect();
+            const w = isSVG ? rect.width : rect.width * (window.devicePixelRatio || 1);
+            const h = isSVG ? rect.height : rect.height * (window.devicePixelRatio || 1);
+            
+            const cx = w / 2;
+            const cy = h / 2;
+
+            // Determine spacing
+            let dx = density;
+            let dy = density;
+            
+            if (kMode === 'local') {
+                if (kalSides === 3) { dy = density * Math.sqrt(3) / 2; dx = density; tileType = 'grid'; }
+                else if (kalSides === 4) { dx = density; dy = density; tileType = 'grid'; }
+                else if (kalSides === 5) { dx = density; dy = density; tileType = 'brickRow'; } 
+                else if (kalSides === 6) { dx = density * 1.5; dy = density * Math.sqrt(3)/2; tileType = 'hexCol'; }
+            } else {
+                if (tileType === 'hexRow') dy = density * Math.sqrt(3) / 2;
+                if (tileType === 'hexCol') dx = density * Math.sqrt(3) / 2;
+            }
+
+            // Global bounds covering screen
+            const halfW = (w / 2) / masterScale;
+            const halfH = (h / 2) / masterScale;
+            
+            // Critical Performance Optimization: Bound the loop precisely by the max visual reach
+            const maxShapeRadius = 80; // approximate pixel reach of a shape from center
+            const maxBleed = (maxShapeRadius + Math.abs(finalSpread)) * scale;
+            const cols = Math.ceil((halfW + maxBleed) / dx) + 1;
+            const rows = Math.ceil((halfH + maxBleed) / dy) + 1;
+
+            const maxDist = Math.sqrt(halfW*halfW + halfH*halfH) + maxBleed;
+            const wAngle = kMode === 'global' ? (Math.PI * 2) / kalMirrors : 0;
+
+            // Utility to emit SVG logic
+            function svgTransform(x, y, s, r, fx, fy) {
+                let str = `translate(${x.toFixed(2)}, ${y.toFixed(2)})`;
+                if(s !== 1 || fx !== 1 || fy !== 1) str += ` scale(${(s * fx).toFixed(3)}, ${(s * fy).toFixed(3)})`;
+                if(r !== 0) str += ` rotate(${r.toFixed(2)})`;
+                return str;
+            }
+
+            // Inner function to draw the grid (so we can call it repeatedly for Global Kaleidoscope)
+            function drawGridLogic() {
+                for (let i = -cols; i <= cols; i++) {
+                    for (let j = -rows; j <= rows; j++) {
+                        let x = i * dx;
+                        let y = j * dy;
+                        
+                        // Handle alternating offsets for bricks and hexes
+                        if ((tileType === 'brickRow' || tileType === 'hexRow') && Math.abs(j) % 2 === 1) {
+                            x += dx / 2;
+                        }
+                        if ((tileType === 'brickCol' || tileType === 'hexCol') && Math.abs(i) % 2 === 1) {
+                            y += dy / 2;
+                        }
+
+                        // Culling optimization: drop cells completely outside the viewing radius
+                        const dist = Math.sqrt(x*x + y*y);
+                        if (dist > maxDist) continue;
+                        
+                        // Wedge culling for Global Kaleidoscope (Prevents crashes/white screens)
+                        if (kMode === 'global' && dist > 1) {
+                            let cellAngle = Math.atan2(y, x);
+                            if (cellAngle < 0) cellAngle += Math.PI * 2;
+                            // Add a bleed angle so shapes overlapping the slice boundary aren't chopped early
+                            const safeDist = Math.max(dist, maxBleed + 1);
+                            const aBleed = Math.asin(Math.min(1, (maxBleed + Math.max(dx, dy)) / safeDist));
+                            
+                            let inWedge = (cellAngle >= 0 && cellAngle <= wAngle + aBleed) || 
+                                          (cellAngle >= Math.PI * 2 - aBleed);
+                            if (!inWedge) continue;
+                        }
+
+                        // Determine alternate rules
+                        let isAlt = false;
+                        if (aMode === 'checker') isAlt = Math.abs(i + j) % 2 === 1;
+                        else if (aMode === 'cols') isAlt = Math.abs(i) % 2 === 1;
+                        else if (aMode === 'rows') isAlt = Math.abs(j) % 2 === 1;
+
+                        // Calculate Spatial Variances
+                        let currentScale = scale;
+                        if (svType === 'lr') currentScale *= 1 + (x / halfW) * (svInt / 100);
+                        else if (svType === 'circular') currentScale *= 1 + (Math.sqrt(x*x + y*y) / Math.max(halfW, halfH)) * (svInt / 100);
+                        else if (svType === 'noise') currentScale *= 1 + ((smoothNoise3(x/(svNoise*10), y/(svNoise*10), 0) * 2) - 1) * (svInt / 100);
+                        
+                        // Calculate Temporal Noise Animation (Group Scale)
+                        if (animGroupScale.value === 'noise') {
+                            const nSize = parseInt(animNoiseSize.value) * 10;
+                            const nSpeed = parseInt(animNoiseSpeed.value) / 50;
+                            const tNoise = smoothNoise3(x / nSize, y / nSize, globalTime * nSpeed);
+                            currentScale *= (0.2 + tNoise * 1.6); // Scale varies organically
+                        }
+                        currentScale = Math.max(0.01, currentScale); 
+
+                        let currentRot = groupRot;
+                        if (rvType === 'lr') currentRot += (x / halfW) * rvInt;
+                        else if (rvType === 'center') currentRot += Math.atan2(y, x) * (180 / Math.PI) * (rvInt / 360);
+                        else if (rvType === 'noise') currentRot += ((smoothNoise3((x+5000)/(rvNoise*10), (y+5000)/(rvNoise*10), 0) * 2) - 1) * rvInt;
+
+                        let currentCount = count;
+                        if (cVarType === 'lr') currentCount += (x / halfW) * cVarInt;
+                        else if (cVarType === 'circular') currentCount += (Math.sqrt(x*x + y*y) / Math.max(halfW, halfH)) * cVarInt;
+                        else if (cVarType === 'noise') currentCount += ((smoothNoise3((x+8000)/(cVarNoise*10), (y+8000)/(cVarNoise*10), 0) * 2) - 1) * cVarInt;
+                        currentCount = Math.max(1, Math.round(currentCount));
+
+                        if (!isSVG) {
+                            context.save();
+                            context.translate(x, y);
+                        }
+                        
+                        // Local Kaleidoscope Mask (Clip)
+                        if (kMode === 'local' && !isSVG) {
+                            context.beginPath();
+                            const r = density/2;
+                            if (kalSides === 3) {
+                                const pointUp = Math.abs(i + j) % 2 === 0;
+                                context.moveTo(0, pointUp ? -dy : dy);
+                                context.lineTo(dx/2, pointUp ? dy/2 : -dy/2);
+                                context.lineTo(-dx/2, pointUp ? dy/2 : -dy/2);
+                            } else if (kalSides === 4) {
+                                context.rect(-dx/2, -dy/2, dx, dy);
+                            } else if (kalSides === 6) {
+                                const hexR = density / Math.sqrt(3);
+                                for(let a=0; a<6; a++) {
+                                    context.lineTo(hexR * Math.cos(a * Math.PI/3), hexR * Math.sin(a * Math.PI/3));
+                                }
+                            } else {
+                                for(let a=0; a<kalSides; a++) {
+                                    context.lineTo(r * Math.cos(a * 2 * Math.PI / kalSides - Math.PI/2), r * Math.sin(a * 2 * Math.PI / kalSides - Math.PI/2));
+                                }
+                            }
+                            context.closePath();
+                            context.clip();
+                        }
+
+                        // Apply base transformations
+                        let finalRot = currentRot;
+                        if (isAlt) finalRot += altRot;
+                        
+                        let flipX = (isAlt && doFlipX) ? -1 : 1;
+                        let flipY = (isAlt && doFlipY) ? -1 : 1;
+
+                        if (kMode === 'local' && kalSides === 3 && Math.abs(i + j) % 2 === 1) {
+                            finalRot += 180;
+                        }
+
+                        if (!isSVG) {
+                            context.scale(currentScale * flipX, currentScale * flipY);
+                            context.rotate(degToRad(finalRot));
+                        }
+
+                        let cellGroupTransform = isSVG ? svgTransform(x, y, currentScale, finalRot, flipX, flipY) : "";
+                        if (isSVG) {
+                            let clipAttr = "";
+                            if (kMode === 'local') {
+                                clipAttr = ` clip-path="url(#localClip${kalSides})"`;
+                                svgBuilder.push(`<g transform="translate(${x.toFixed(2)}, ${y.toFixed(2)})"${clipAttr}>`);
+                                svgBuilder.push(`<g transform="scale(${(currentScale * flipX).toFixed(3)}, ${(currentScale * flipY).toFixed(3)}) rotate(${finalRot.toFixed(2)})">`);
+                            } else {
+                                svgBuilder.push(`<g transform="${cellGroupTransform}">`);
+                            }
+                        }
+
+                        // Determine Element Rotation Animation Offset
+                        let animRotOffset = 0;
+                        if (animBaseRot.value === 'uniform') {
+                            animRotOffset = uniformRotTracker;
+                        } else if (animBaseRot.value === 'noise') {
+                            const nSize = parseInt(animNoiseSize.value) * 10;
+                            const nSpeed = parseInt(animNoiseSpeed.value) / 50;
+                            
+                            // Spatial noise gives each cell a unique forward rotation speed multiplier (always positive -> clockwise)
+                            const spatialN = smoothNoise3((x + 1000) / nSize, (y + 1000) / nSize, 0);
+                            const cellSpeed = 0.2 + (spatialN * 1.8);
+                            
+                            // Temporal noise adds a slight organic wobble
+                            const tNoise = smoothNoise3((x + 1000) / nSize, (y + 1000) / nSize, globalTime * nSpeed);
+                            
+                            // Continually increasing forward momentum + minor organic shifting
+                            animRotOffset = (uniformRotTracker * cellSpeed) + (tNoise * 15); 
+                        }
+
+                        // Draw Shape Group
+                        for (let k = 0; k < currentCount; k++) {
+                            const baseAngle = (360 / currentCount) * k;
+                            const finalElementRot = rotationOffset + animRotOffset;
+                            
+                            if (!isSVG) {
+                                context.save();
+                                context.rotate(degToRad(baseAngle));
+                                context.translate(0, -finalSpread);
+                                context.rotate(degToRad(finalElementRot));
+                                context.translate(pathCenterX, pathCenterY);
+                                context.fill(shapePath);
+                                context.restore();
+                            } else {
+                                let pathStr = `<path d="${pathData}" fill="${fgColor}" transform="rotate(${baseAngle.toFixed(2)}) translate(0, ${-finalSpread}) rotate(${finalElementRot.toFixed(2)}) translate(${pathCenterX}, ${pathCenterY})" />`;
+                                svgBuilder.push(pathStr);
+                            }
+                        }
+
+                        if (isSVG) {
+                            svgBuilder.push(`</g>`);
+                            if (kMode === 'local') svgBuilder.push(`</g>`);
+                        } else {
+                            context.restore();
+                        }
+                    }
+                }
+            } // end drawGridLogic
+
+            // Canvas & SVG rendering orchestration
+            if (!isSVG) {
+                context.scale(masterScale, masterScale);
+                context.fillStyle = fgColor;
+                
+                if (kMode === 'global') {
+                    const angle = (Math.PI * 2) / kalMirrors;
+                    for (let m = 0; m < kalMirrors; m++) {
+                        context.save();
+                        if (m % 2 === 0) {
+                            context.rotate(m * angle);
+                        } else {
+                            context.rotate((m + 1) * angle);
+                            context.scale(1, -1);
+                        }
+                        context.beginPath();
+                        context.moveTo(0, 0);
+                        context.lineTo(50000, 0);
+                        context.lineTo(50000 * Math.cos(angle), 50000 * Math.sin(angle));
+                        context.closePath();
+                        context.clip();
+                        drawGridLogic();
+                        context.restore();
+                    }
+                } else {
+                    drawGridLogic();
+                }
+            } else {
+                let defs = `<defs>\n`;
+                if (kMode === 'local') {
+                    const r = density/2;
+                    let p = "";
+                    if (kalSides === 3) p = `M 0 -${dy} L ${dx/2} ${dy/2} L -${dx/2} ${dy/2} Z`; 
+                    else if (kalSides === 4) p = `M -${dx/2} -${dy/2} h ${dx} v ${dy} h -${dx} Z`;
+                    else if (kalSides === 6) {
+                        const hexR = density / Math.sqrt(3);
+                        for(let a=0; a<6; a++) { p += (a===0?'M ':'L ') + `${(hexR * Math.cos(a * Math.PI/3)).toFixed(2)} ${(hexR * Math.sin(a * Math.PI/3)).toFixed(2)} `; }
+                        p += 'Z';
+                    } else {
+                        for(let a=0; a<kalSides; a++) { p += (a===0?'M ':'L ') + `${(r * Math.cos(a * 2 * Math.PI / kalSides - Math.PI/2)).toFixed(2)} ${(r * Math.sin(a * 2 * Math.PI / kalSides - Math.PI/2)).toFixed(2)} `; }
+                        p += 'Z';
+                    }
+                    defs += `<clipPath id="localClip${kalSides}"><path d="${p}" /></clipPath>\n`;
+                }
+                
+                if (kMode === 'global') {
+                    const angle = (Math.PI * 2) / kalMirrors;
+                    defs += `<clipPath id="globalWedge"><path d="M 0 0 L 50000 0 L ${(50000 * Math.cos(angle)).toFixed(2)} ${(50000 * Math.sin(angle)).toFixed(2)} Z" /></clipPath>\n`;
+                    defs += `<g id="baseGrid">\n`;
+                    drawGridLogic();
+                    defs += svgBuilder.join('\n') + `\n</g>\n`;
+                    svgBuilder = [];
+                }
+                defs += `</defs>\n`;
+                
+                let finalSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${-cx} ${-cy} ${w} ${h}" width="100%" height="100%" style="background-color: ${bgColorPicker.value};">\n`;
+                finalSvg += defs;
+                
+                finalSvg += `<g transform="scale(${masterScale})">\n`;
+                if (kMode === 'global') {
+                    const degAngle = 360 / kalMirrors;
+                    for (let m = 0; m < kalMirrors; m++) {
+                        let transformStr = "";
+                        if (m % 2 === 0) transformStr = `rotate(${(m * degAngle).toFixed(2)})`;
+                        else transformStr = `rotate(${((m + 1) * degAngle).toFixed(2)}) scale(1, -1)`;
+                        finalSvg += `<use href="#baseGrid" clip-path="url(#globalWedge)" transform="${transformStr}" />\n`;
+                    }
+                } else {
+                    finalSvg += svgBuilder.join('\n');
+                }
+                finalSvg += `\n</g>\n</svg>`;
+                return finalSvg;
+            }
+        }
+
+        function draw() {
+            // Update UI Labels (Base & Grid)
+            countVal.textContent = countSlider.value;
+            rotVal.textContent = `${Math.round(parseFloat(rotSlider.value))}°`;
+            spreadVal.textContent = spreadSlider.value;
+            groupRotVal.textContent = `${groupRotSlider.value}°`;
+            smoothVal.textContent = smoothSlider.value;
+            densityVal.textContent = densitySlider.value;
+            masterScaleVal.textContent = `${masterScaleSlider.value}%`;
+            scaleVal.textContent = `${scaleSlider.value}%`;
+            altRotVal.textContent = `${altRotSlider.value}°`;
+            
+            // Variances & Presets
+            countVarIntVal.textContent = `±${countVarIntensity.value}`;
+            countVarNoiseVal.textContent = countVarNoiseSize.value;
+            scaleVarIntVal.textContent = `${scaleVarIntensity.value}%`;
+            scaleVarNoiseVal.textContent = scaleVarNoiseSize.value;
+            rotVarIntVal.textContent = `${rotVarIntensity.value}°`;
+            rotVarNoiseVal.textContent = rotVarNoiseSize.value;
+            kalMirrorsVal.textContent = kalMirrorsSlider.value;
+            
+            updateAnimUI();
+
+            // Render to Canvas
+            container.style.backgroundColor = bgColorPicker.value;
+            const smooth = parseInt(smoothSlider.value);
+            
+            if (smooth > 0) {
+                metaballBlur.setAttribute('stdDeviation', smooth / 2);
+                canvas.style.filter = 'url(#metaball)';
+            } else {
+                canvas.style.filter = 'none';
+            }
+
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            ctx.save();
+            const dpr = window.devicePixelRatio || 1;
+            ctx.scale(dpr, dpr);
+            const rect = container.getBoundingClientRect();
+            ctx.translate(rect.width / 2, rect.height / 2);
+            
+            renderPattern(ctx, false);
+            
+            ctx.restore();
+        }
+
+        // Export Functions
+        function getSVG() { return renderPattern(null, true); }
+
+        btnExportPNG.addEventListener('click', () => {
+            const link = document.createElement('a');
+            link.download = 'generative-pattern.png';
+            link.href = canvas.toDataURL('image/png');
+            link.click();
+        });
+
+        btnExportSVG.addEventListener('click', () => {
+            const blob = new Blob([getSVG()], {type: "image/svg+xml;charset=utf-8"});
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = 'generative-pattern.svg';
+            link.click();
+            URL.revokeObjectURL(url);
+        });
+
+        btnCopySVG.addEventListener('click', () => {
+            navigator.clipboard.writeText(getSVG()).then(() => {
+                const originalText = btnCopySVG.textContent;
+                btnCopySVG.textContent = "Copied!";
+                setTimeout(() => btnCopySVG.textContent = originalText, 1500);
+            });
+        });
+
+        // Shared Preset Application Logic
+        function applyPreset(p) {
+            if(p.count !== undefined) countSlider.value = p.count;
+            if(p.rot !== undefined) rotSlider.value = p.rot;
+            if(p.spread !== undefined) spreadSlider.value = p.spread;
+            if(p.groupRot !== undefined) groupRotSlider.value = p.groupRot;
+            if(p.smooth !== undefined) smoothSlider.value = p.smooth;
+            
+            if(p.kalMode !== undefined) { 
+                kalMode.value = p.kalMode; kalMode.dispatchEvent(new Event('change')); 
+            } else if(p.kaleidoscopeClip !== undefined) { 
+                kalMode.value = p.kaleidoscopeClip ? 'local' : 'none'; kalMode.dispatchEvent(new Event('change')); 
+            } else { kalMode.value = 'none'; kalMode.dispatchEvent(new Event('change')); }
+            
+            if(p.kalSides !== undefined) kalSidesSlider.value = p.kalSides;
+            if(p.kalMirrors !== undefined) kalMirrorsSlider.value = p.kalMirrors;
+            if(p.tileType !== undefined) tileTypeSelect.value = p.tileType;
+            if(p.density !== undefined) densitySlider.value = p.density;
+            if(p.masterScale !== undefined) masterScaleSlider.value = p.masterScale;
+            if(p.scale !== undefined) scaleSlider.value = p.scale;
+            if(p.bgColor !== undefined) bgColorPicker.value = p.bgColor;
+            if(p.fgColor !== undefined) fgColorPicker.value = p.fgColor;
+            if(p.altMode !== undefined) altMode.value = p.altMode;
+            if(p.altRot !== undefined) altRotSlider.value = p.altRot;
+            if(p.altFlipX !== undefined) altFlipX.checked = p.altFlipX;
+            if(p.altFlipY !== undefined) altFlipY.checked = p.altFlipY;
+            if(p.countVarType !== undefined) countVarType.value = p.countVarType;
+            if(p.countVarIntensity !== undefined) countVarIntensity.value = p.countVarIntensity;
+            if(p.countVarNoiseSize !== undefined) countVarNoiseSize.value = p.countVarNoiseSize;
+            if(p.scaleVarType !== undefined) scaleVarType.value = p.scaleVarType;
+            if(p.scaleVarIntensity !== undefined) scaleVarIntensity.value = p.scaleVarIntensity;
+            if(p.scaleVarNoiseSize !== undefined) scaleVarNoiseSize.value = p.scaleVarNoiseSize;
+            if(p.rotVarType !== undefined) rotVarType.value = p.rotVarType;
+            if(p.rotVarIntensity !== undefined) rotVarIntensity.value = p.rotVarIntensity;
+            if(p.rotVarNoiseSize !== undefined) rotVarNoiseSize.value = p.rotVarNoiseSize;
+            
+            if(p.animMasterSpeed !== undefined) animMasterSpeed.value = p.animMasterSpeed;
+            if(p.animBaseRot !== undefined) animBaseRot.value = p.animBaseRot;
+            if(p.animGroupScale !== undefined) animGroupScale.value = p.animGroupScale;
+            if(p.animNoiseSize !== undefined) animNoiseSize.value = p.animNoiseSize;
+            if(p.animNoiseSpeed !== undefined) animNoiseSpeed.value = p.animNoiseSpeed;
+            
+            updateAnimUI();
+            draw();
+        }
+
+        btnSave.addEventListener('click', () => {
+            const preset = {
+                count: countSlider.value, rot: rotSlider.value, spread: spreadSlider.value,
+                groupRot: groupRotSlider.value, smooth: smoothSlider.value,
+                kalMode: kalMode.value, kalSides: kalSidesSlider.value, kalMirrors: kalMirrorsSlider.value,
+                tileType: tileTypeSelect.value, density: densitySlider.value,
+                masterScale: masterScaleSlider.value, scale: scaleSlider.value,
+                bgColor: bgColorPicker.value, fgColor: fgColorPicker.value,
+                altMode: altMode.value, altRot: altRotSlider.value, altFlipX: altFlipX.checked, altFlipY: altFlipY.checked,
+                countVarType: countVarType.value, countVarIntensity: countVarIntensity.value, countVarNoiseSize: countVarNoiseSize.value,
+                scaleVarType: scaleVarType.value, scaleVarIntensity: scaleVarIntensity.value, scaleVarNoiseSize: scaleVarNoiseSize.value,
+                rotVarType: rotVarType.value, rotVarIntensity: rotVarIntensity.value, rotVarNoiseSize: rotVarNoiseSize.value,
+                animMasterSpeed: animMasterSpeed.value, animBaseRot: animBaseRot.value, animGroupScale: animGroupScale.value,
+                animNoiseSize: animNoiseSize.value, animNoiseSpeed: animNoiseSpeed.value
+            };
+            const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(preset, null, 2));
+            const downloadAnchorNode = document.createElement('a');
+            downloadAnchorNode.setAttribute("href", dataStr);
+            downloadAnchorNode.setAttribute("download", "generative-preset.json");
+            document.body.appendChild(downloadAnchorNode); 
+            downloadAnchorNode.click();
+            downloadAnchorNode.remove();
+        });
+
+        btnLoad.addEventListener('click', () => fileInput.click());
+
+        fileInput.addEventListener('change', (e) => {
+            const file = e.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (event) => {
+                try {
+                    const p = JSON.parse(event.target.result);
+                    applyPreset(p);
+                } catch (err) { alert("Invalid JSON preset file."); }
+            };
+            reader.readAsText(file);
+            e.target.value = '';
+        });
+
+        // Heuristic Logic to Generate Beautiful, Balanced Outcomes Instead of Pure Randomness
+        btnAIGenerate.addEventListener('click', () => {
+            const p = {};
+            // Strict B/W Contrast
+            p.bgColor = Math.random() > 0.5 ? '#121212' : '#ffffff';
+            p.fgColor = p.bgColor === '#121212' ? '#ffffff' : '#121212';
+            
+            // Choose an Archetype
+            const archetypes = ['geometric_lattice', 'organic_flow', 'hex_mandala', 'dense_fabric'];
+            const type = archetypes[Math.floor(Math.random() * archetypes.length)];
+
+            if (type === 'geometric_lattice') {
+                p.count = [1, 2, 4][Math.floor(Math.random() * 3)];
+                p.rot = [0, 90, 180][Math.floor(Math.random() * 3)];
+                p.spread = Math.floor(Math.random() * 50) - 10;
+                p.groupRot = 0; p.smooth = 0;
+                p.kalMode = 'local';
+                p.kalSides = 4;
+                p.tileType = 'grid';
+                p.density = Math.floor(Math.random() * 50) + 40;
+                p.masterScale = Math.floor(Math.random() * 60) + 40;
+                p.scale = Math.floor(Math.random() * 40) + 40;
+                p.altMode = 'checker';
+                p.altRot = [90, 180][Math.floor(Math.random() * 2)];
+                p.altFlipX = Math.random() > 0.5;
+                p.altFlipY = Math.random() > 0.5;
+            } else if (type === 'organic_flow') {
+                p.count = [4, 5, 6][Math.floor(Math.random() * 3)];
+                p.rot = 0;
+                p.spread = Math.floor(Math.random() * 30) + 10;
+                p.groupRot = 0; p.smooth = Math.floor(Math.random() * 10);
+                p.kalMode = 'none';
+                p.tileType = ['brickRow', 'hexCol'][Math.floor(Math.random() * 2)];
+                p.density = Math.floor(Math.random() * 60) + 60;
+                p.masterScale = Math.floor(Math.random() * 40) + 60;
+                p.scale = Math.floor(Math.random() * 30) + 20;
+                p.altMode = 'cols'; p.altRot = 180; p.altFlipX = true; p.altFlipY = false;
+                p.scaleVarType = 'noise'; p.scaleVarIntensity = 50; p.scaleVarNoiseSize = 80;
+                p.rotVarType = 'noise'; p.rotVarIntensity = 60; p.rotVarNoiseSize = 100;
+            } else if (type === 'hex_mandala') {
+                p.count = [1, 2, 6][Math.floor(Math.random() * 3)];
+                p.rot = [0, 60, 180][Math.floor(Math.random() * 3)];
+                p.spread = Math.floor(Math.random() * 60) - 20;
+                p.groupRot = 0; p.smooth = 0;
+                p.kalMode = 'global';
+                p.kalMirrors = [6, 12, 18][Math.floor(Math.random() * 3)];
+                p.tileType = ['hexRow', 'hexCol'][Math.floor(Math.random() * 2)];
+                p.density = Math.floor(Math.random() * 50) + 40;
+                p.masterScale = Math.floor(Math.random() * 40) + 40;
+                p.scale = Math.floor(Math.random() * 40) + 40;
+                p.altMode = 'rows'; p.altRot = 180; p.altFlipX = true; p.altFlipY = false;
+            } else { // dense_fabric
+                p.count = [2, 4][Math.floor(Math.random() * 2)];
+                p.rot = 180;
+                p.spread = 20;
+                p.groupRot = 0; p.smooth = 0;
+                p.kalMode = 'local'; p.kalSides = [3, 6][Math.floor(Math.random() * 2)];
+                p.tileType = 'hexRow';
+                p.density = Math.floor(Math.random() * 40) + 30; // Very dense
+                p.masterScale = Math.floor(Math.random() * 40) + 60;
+                p.scale = Math.floor(Math.random() * 30) + 40;
+                p.altMode = 'checker'; p.altRot = 90; p.altFlipX = true; p.altFlipY = true;
+            }
+
+            // Fill empty defaults
+            p.countVarType = p.countVarType || 'none'; p.countVarIntensity = p.countVarIntensity || 0; p.countVarNoiseSize = p.countVarNoiseSize || 50;
+            p.scaleVarType = p.scaleVarType || 'none'; p.scaleVarIntensity = p.scaleVarIntensity || 0; p.scaleVarNoiseSize = p.scaleVarNoiseSize || 50;
+            p.rotVarType = p.rotVarType || 'none'; p.rotVarIntensity = p.rotVarIntensity || 0; p.rotVarNoiseSize = p.rotVarNoiseSize || 50;
+            
+            p.animBaseRot = 'uniform'; 
+            p.animGroupScale = 'none';
+            p.animMasterSpeed = 50; p.animNoiseSize = 50; p.animNoiseSpeed = 50;
+
+            // Safe Performance check
+            const effectiveSize = p.density * (p.scale / 100) * (p.masterScale / 100);
+            if (p.masterScale < 50 || effectiveSize < 30) {
+                p.animBaseRot = 'none';
+            }
+
+            applyPreset(p);
+
+            // Synchronize animation
+            const hasAnim = p.animBaseRot !== 'none' || p.animGroupScale === 'noise';
+            if (hasAnim && !isAnimating) {
+                isAnimating = true;
+                btnToggleAnim.innerHTML = pauseIcon;
+                runAnimation();
+            } else if (!hasAnim && isAnimating) {
+                isAnimating = false;
+                btnToggleAnim.innerHTML = playIcon;
+                cancelAnimationFrame(animFrameId);
+            }
+        });
+
+        const presetBank = [
+            { "count": "5", "rot": "180", "spread": "14", "tileType": "grid", "density": "80", "scale": "39", "bgColor": "#121212", "fgColor": "#ffffff", "scaleVarType": "lr", "scaleVarIntensity": "27", "scaleVarNoiseSize": "10", "rotVarType": "lr", "rotVarIntensity": "0", "rotVarNoiseSize": "10" },
+            { "count": "4", "rot": "180", "spread": "14", "tileType": "grid", "density": "80", "scale": "39", "bgColor": "#ffffff", "fgColor": "#121212", "scaleVarType": "lr", "scaleVarIntensity": "27", "scaleVarNoiseSize": "10", "rotVarType": "lr", "rotVarIntensity": "0", "rotVarNoiseSize": "10" },
+            { "count": "2", "rot": "180", "spread": "16", "tileType": "brickRow", "density": "50", "scale": "33", "bgColor": "#121212", "fgColor": "#ffffff", "scaleVarType": "circular", "scaleVarIntensity": "99", "scaleVarNoiseSize": "10", "rotVarType": "lr", "rotVarIntensity": "0", "rotVarNoiseSize": "10" },
+            { "count": "2", "rot": "180", "spread": "16", "tileType": "brickRow", "density": "50", "scale": "33", "bgColor": "#121212", "fgColor": "#ffffff", "scaleVarType": "circular", "scaleVarIntensity": "99", "scaleVarNoiseSize": "10", "rotVarType": "noise", "rotVarIntensity": "226", "rotVarNoiseSize": "195" },
+            { "count": "1", "rot": "0", "spread": "100", "tileType": "hexCol", "density": "50", "scale": "13", "bgColor": "#121212", "fgColor": "#ffffff", "scaleVarType": "noise", "scaleVarIntensity": "42", "scaleVarNoiseSize": "10", "rotVarType": "lr", "rotVarIntensity": "119", "rotVarNoiseSize": "10" },
+            { "count": "1", "rot": "0", "spread": "100", "tileType": "grid", "density": "50", "scale": "35", "bgColor": "#ffffff", "fgColor": "#121212", "scaleVarType": "circular", "scaleVarIntensity": "118", "scaleVarNoiseSize": "10", "rotVarType": "lr", "rotVarIntensity": "119", "rotVarNoiseSize": "10" },
+            { "count": "1", "rot": "181", "spread": "12", "tileType": "brickCol", "density": "50", "scale": "67", "bgColor": "#121212", "fgColor": "#ffffff", "scaleVarType": "lr", "scaleVarIntensity": "46", "scaleVarNoiseSize": "10", "rotVarType": "noise", "rotVarIntensity": "0", "rotVarNoiseSize": "10" },
+            { "count": "1", "rot": "181", "spread": "12", "tileType": "brickCol", "density": "50", "scale": "67", "bgColor": "#121212", "fgColor": "#ffffff", "scaleVarType": "lr", "scaleVarIntensity": "46", "scaleVarNoiseSize": "10", "rotVarType": "noise", "rotVarIntensity": "283", "rotVarNoiseSize": "10" },
+            { "count": "1", "rot": "0", "spread": "-20", "tileType": "brickCol", "density": "184", "masterScale": "16", "scale": "98", "bgColor": "#ffffff", "fgColor": "#121212", "scaleVarType": "noise", "scaleVarIntensity": "38", "scaleVarNoiseSize": "101", "rotVarType": "lr", "rotVarIntensity": "0", "rotVarNoiseSize": "50" },
+            { "count": "4", "rot": "0", "spread": "4", "tileType": "hexCol", "density": "56", "masterScale": "100", "scale": "67", "bgColor": "#121212", "fgColor": "#ffffff", "altMode": "cols", "altRot": "90", "altFlipX": false, "altFlipY": true, "kalMode": "local", "scaleVarType": "noise", "scaleVarIntensity": "38", "scaleVarNoiseSize": "69", "rotVarType": "none", "rotVarIntensity": "0", "rotVarNoiseSize": "50" },
+            { "count": "4", "rot": "180", "spread": "60", "tileType": "brickCol", "density": "107", "masterScale": "100", "scale": "25", "bgColor": "#121212", "fgColor": "#ffffff", "altMode": "checker", "altRot": "180", "altFlipX": false, "altFlipY": true, "kalMode": "local", "scaleVarType": "none", "scaleVarIntensity": "0", "scaleVarNoiseSize": "69", "rotVarType": "none", "rotVarIntensity": "0", "rotVarNoiseSize": "18" },
+            { "count": "4", "rot": "180", "spread": "28", "tileType": "hexRow", "density": "67", "masterScale": "100", "scale": "47", "bgColor": "#121212", "fgColor": "#ffffff", "altMode": "cols", "altRot": "180", "altFlipX": true, "altFlipY": false, "kalMode": "local", "scaleVarType": "noise", "scaleVarIntensity": "58", "scaleVarNoiseSize": "43", "rotVarType": "none", "rotVarIntensity": "0", "rotVarNoiseSize": "18" },
+            { "count": "4", "rot": "0", "spread": "40", "tileType": "grid", "density": "50", "masterScale": "100", "scale": "22", "bgColor": "#121212", "fgColor": "#ffffff", "altMode": "none", "altRot": "0", "altFlipX": true, "altFlipY": false, "kalMode": "none", "scaleVarType": "noise", "scaleVarIntensity": "59", "scaleVarNoiseSize": "16", "rotVarType": "noise", "rotVarIntensity": "83", "rotVarNoiseSize": "128" },
+            { "count": "4", "rot": "0", "spread": "40", "tileType": "grid", "density": "50", "masterScale": "52", "scale": "22", "bgColor": "#121212", "fgColor": "#ffffff", "altMode": "none", "altRot": "0", "altFlipX": true, "altFlipY": false, "kalMode": "none", "scaleVarType": "noise", "scaleVarIntensity": "14", "scaleVarNoiseSize": "29", "rotVarType": "noise", "rotVarIntensity": "83", "rotVarNoiseSize": "107" },
+            { "count": "1", "rot": "0", "spread": "-18", "kalMode": "global", "kalSides": "6", "kalMirrors": "17", "tileType": "hexCol", "density": "63", "masterScale": "100", "scale": "67", "bgColor": "#121212", "fgColor": "#ffffff", "altMode": "checker", "altRot": "90", "altFlipX": true, "altFlipY": false, "countVarType": "none", "countVarIntensity": "0", "countVarNoiseSize": "49", "scaleVarType": "lr", "scaleVarIntensity": "50", "scaleVarNoiseSize": "59", "rotVarType": "none", "rotVarIntensity": "0", "rotVarNoiseSize": "10" },
+            { "count": "1", "rot": "0", "spread": "-18", "kalMode": "global", "kalSides": "6", "kalMirrors": "11", "tileType": "grid", "density": "38", "masterScale": "94", "scale": "76", "bgColor": "#ffffff", "fgColor": "#121212", "altMode": "checker", "altRot": "90", "altFlipX": true, "altFlipY": false, "countVarType": "none", "countVarIntensity": "0", "countVarNoiseSize": "49", "scaleVarType": "lr", "scaleVarIntensity": "50", "scaleVarNoiseSize": "59", "rotVarType": "none", "rotVarIntensity": "0", "rotVarNoiseSize": "10" },
+            { "count": "1", "rot": "60", "spread": "-50", "kalMode": "global", "kalSides": "6", "kalMirrors": "8", "tileType": "brickCol", "density": "38", "masterScale": "109", "scale": "76", "bgColor": "#ffffff", "fgColor": "#121212", "altMode": "none", "altRot": "90", "altFlipX": true, "altFlipY": false, "countVarType": "noise", "countVarIntensity": "0", "countVarNoiseSize": "10", "scaleVarType": "lr", "scaleVarIntensity": "50", "scaleVarNoiseSize": "59", "rotVarType": "none", "rotVarIntensity": "0", "rotVarNoiseSize": "10" },
+            { "count": "4", "rot": "180", "spread": "28", "groupRot": "0", "smooth": "0", "kalMode": "global", "kalSides": "6", "kalMirrors": "12", "tileType": "hexRow", "density": "67", "masterScale": "24", "scale": "47", "bgColor": "#121212", "fgColor": "#ffffff", "altMode": "cols", "altRot": "180", "altFlipX": true, "altFlipY": false, "countVarType": "noise", "countVarIntensity": "7", "countVarNoiseSize": "22", "scaleVarType": "noise", "scaleVarIntensity": "58", "scaleVarNoiseSize": "137", "rotVarType": "none", "rotVarIntensity": "0", "rotVarNoiseSize": "18" },
+            { "count": "4", "rot": "180", "spread": "28", "groupRot": "0", "smooth": "0", "kalMode": "none", "kalSides": "6", "kalMirrors": "12", "tileType": "hexRow", "density": "67", "masterScale": "24", "scale": "47", "bgColor": "#121212", "fgColor": "#ffffff", "altMode": "rows", "altRot": "30", "altFlipX": true, "altFlipY": false, "countVarType": "lr", "countVarIntensity": "7", "countVarNoiseSize": "22", "scaleVarType": "noise", "scaleVarIntensity": "58", "scaleVarNoiseSize": "137", "rotVarType": "none", "rotVarIntensity": "0", "rotVarNoiseSize": "18" }
+        ];
+
+        btnRandomise.addEventListener('click', () => {
+            const randomIndex = Math.floor(Math.random() * presetBank.length);
+            const p = JSON.parse(JSON.stringify(presetBank[randomIndex])); 
+            
+            const animStates = ['none', 'uniform'];
+            p.animBaseRot = animStates[Math.floor(Math.random() * animStates.length)];
+            p.animGroupScale = 'none'; 
+            
+            p.animNoiseSize = Math.floor(Math.random() * 200) + 20;
+            p.animNoiseSpeed = Math.floor(Math.random() * 80) + 10;
+            
+            const mScale = p.masterScale !== undefined ? parseInt(p.masterScale) : 100;
+            const density = p.density !== undefined ? parseInt(p.density) : 120;
+            const scale = p.scale !== undefined ? parseInt(p.scale) : 100;
+            
+            const effectiveSize = density * (scale / 100) * (mScale / 100);
+
+            if (mScale < 50 || effectiveSize < 30) {
+                p.animBaseRot = 'none';
+                p.animGroupScale = 'none';
+            }
+
+            applyPreset(p);
+
+            const hasAnim = p.animBaseRot !== 'none' || p.animGroupScale === 'noise';
+            if (hasAnim && !isAnimating) {
+                isAnimating = true;
+                btnToggleAnim.innerHTML = pauseIcon;
+                runAnimation();
+            } else if (!hasAnim && isAnimating) {
+                isAnimating = false;
+                btnToggleAnim.innerHTML = playIcon;
+                cancelAnimationFrame(animFrameId);
+            }
+        });
+
+        // Event listeners attached universally
+        document.querySelectorAll('input[type=range], input[type=color], input[type=checkbox], select').forEach(el => {
+            el.addEventListener('input', draw);
+            el.addEventListener('change', draw);
+        });
+        
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas();
+        runAnimation(); 
+    </script>
+</body>
+</html>
