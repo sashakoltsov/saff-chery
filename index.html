@@ -340,20 +340,6 @@
 </head>
 <body>
 
-    <!-- SVG Filter for corner smoothing -->
-    <svg style="position: absolute; width: 0; height: 0; pointer-events: none;">
-        <defs>
-            <filter id="metaball">
-                <feGaussianBlur id="metaballBlur" in="SourceGraphic" stdDeviation="0" result="blur" />
-                <feColorMatrix in="blur" mode="matrix" values="
-                    1 0 0 0 0  
-                    0 1 0 0 0  
-                    0 0 1 0 0  
-                    0 0 0 18 -7" result="goo" />
-            </filter>
-        </defs>
-    </svg>
-
     <div id="sidebar">
         <div class="logo-wrapper">
             <svg viewBox="0 0 1405 469" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -381,6 +367,14 @@
                         </div>
                         <input type="range" id="rotSlider" min="0" max="360" step="0.1" value="180">
                     </div>
+
+                    <div class="control-group">
+                        <div class="label-row">
+                            <label for="groupRotSlider">Overall Rotation</label>
+                            <span id="groupRotVal" class="val">0°</span>
+                        </div>
+                        <input type="range" id="groupRotSlider" min="0" max="360" step="0.1" value="0">
+                    </div>
                     
                     <div class="control-group">
                         <div class="label-row">
@@ -388,27 +382,6 @@
                             <span id="spreadVal" class="val">0</span>
                         </div>
                         <input type="range" id="spreadSlider" min="-50" max="100" value="0">
-                    </div>
-                </div>
-            </div>
-
-            <div class="section">
-                <div class="section-title">Group Settings <span class="arrow">▼</span></div>
-                <div class="section-content">
-                    <div class="control-group">
-                        <div class="label-row">
-                            <label for="groupRotSlider">Overall Rotation</label>
-                            <span id="groupRotVal" class="val">0°</span>
-                        </div>
-                        <input type="range" id="groupRotSlider" min="0" max="360" value="0">
-                    </div>
-
-                    <div class="control-group">
-                        <div class="label-row">
-                            <label for="smoothSlider">Corner Smoothing</label>
-                            <span id="smoothVal" class="val">0</span>
-                        </div>
-                        <input type="range" id="smoothSlider" min="0" max="40" value="0">
                     </div>
                 </div>
             </div>
@@ -726,10 +699,7 @@
 
         // Group
         const groupRotSlider = document.getElementById('groupRotSlider');
-        const smoothSlider = document.getElementById('smoothSlider');
         const groupRotVal = document.getElementById('groupRotVal');
-        const smoothVal = document.getElementById('smoothVal');
-        const metaballBlur = document.getElementById('metaballBlur');
 
         // Kaleidoscope
         const kalMode = document.getElementById('kalMode');
@@ -906,7 +876,7 @@
             const count = parseInt(countSlider.value);
             const rotationOffset = parseFloat(rotSlider.value);
             const extraSpread = parseInt(spreadSlider.value);
-            const groupRot = parseInt(groupRotSlider.value);
+            const groupRot = parseFloat(groupRotSlider.value);
             
             let tileType = tileTypeSelect.value;
             const density = parseInt(densitySlider.value);
@@ -1205,10 +1175,18 @@
                     drawGridLogic();
                     defs += svgBuilder.join('\n') + `\n</g>\n`;
                     svgBuilder = [];
+                } else {
+                    // BUG FIX: Actually call the loop logic to build the shapes for Local and None modes!
+                    drawGridLogic();
                 }
                 defs += `</defs>\n`;
                 
-                let finalSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${-cx} ${-cy} ${w} ${h}" width="100%" height="100%" style="background-color: ${bgColorPicker.value};">\n`;
+                // Construct final SVG
+                let finalSvg = `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="${-cx} ${-cy} ${w} ${h}" width="100%" height="100%">\n`;
+                
+                // Explicit background rectangle (crucial for SVG visibility when foreground is black)
+                finalSvg += `<rect x="${-cx}" y="${-cy}" width="${w}" height="${h}" fill="${bgColorPicker.value}" />\n`;
+                
                 finalSvg += defs;
                 
                 finalSvg += `<g transform="scale(${masterScale})">\n`;
@@ -1218,7 +1196,9 @@
                         let transformStr = "";
                         if (m % 2 === 0) transformStr = `rotate(${(m * degAngle).toFixed(2)})`;
                         else transformStr = `rotate(${((m + 1) * degAngle).toFixed(2)}) scale(1, -1)`;
-                        finalSvg += `<use href="#baseGrid" clip-path="url(#globalWedge)" transform="${transformStr}" />\n`;
+                        
+                        // For global mode, apply the clip path directly to the translated wedge group
+                        finalSvg += `<g transform="${transformStr}" clip-path="url(#globalWedge)"><use href="#baseGrid" xlink:href="#baseGrid" /></g>\n`;
                     }
                 } else {
                     finalSvg += svgBuilder.join('\n');
@@ -1233,8 +1213,7 @@
             countVal.textContent = countSlider.value;
             rotVal.textContent = `${Math.round(parseFloat(rotSlider.value))}°`;
             spreadVal.textContent = spreadSlider.value;
-            groupRotVal.textContent = `${groupRotSlider.value}°`;
-            smoothVal.textContent = smoothSlider.value;
+            groupRotVal.textContent = `${parseFloat(groupRotSlider.value)}°`;
             densityVal.textContent = densitySlider.value;
             masterScaleVal.textContent = `${masterScaleSlider.value}%`;
             scaleVal.textContent = `${scaleSlider.value}%`;
@@ -1253,14 +1232,6 @@
 
             // Render to Canvas
             container.style.backgroundColor = bgColorPicker.value;
-            const smooth = parseInt(smoothSlider.value);
-            
-            if (smooth > 0) {
-                metaballBlur.setAttribute('stdDeviation', smooth / 2);
-                canvas.style.filter = 'url(#metaball)';
-            } else {
-                canvas.style.filter = 'none';
-            }
 
             ctx.clearRect(0, 0, canvas.width, canvas.height);
             ctx.save();
@@ -1297,25 +1268,41 @@
         btnCopySVG.addEventListener('click', () => {
             const svgText = getSVG();
             
-            // Fallback for environments where navigator.clipboard is blocked
+            // Use a robust fallback for iframe environments where navigator.clipboard is blocked
             const textArea = document.createElement("textarea");
             textArea.value = svgText;
-            textArea.style.position = "fixed";  // Avoid scrolling to bottom
+            textArea.style.position = "fixed";
             textArea.style.left = "-9999px";
+            textArea.style.top = "0";
+            textArea.style.opacity = "0";
             document.body.appendChild(textArea);
             textArea.focus();
             textArea.select();
 
             try {
-                document.execCommand('copy');
-                const originalText = btnCopySVG.textContent;
-                btnCopySVG.textContent = "Copied!";
-                setTimeout(() => btnCopySVG.textContent = originalText, 1500);
+                const successful = document.execCommand('copy');
+                if (successful) {
+                    const originalText = btnCopySVG.textContent;
+                    btnCopySVG.textContent = "Copied!";
+                    setTimeout(() => btnCopySVG.textContent = originalText, 1500);
+                } else {
+                    throw new Error('Copy command failed');
+                }
             } catch (err) {
                 console.error('Unable to copy SVG', err);
+                const originalText = btnCopySVG.textContent;
+                btnCopySVG.textContent = "Copy Failed";
+                setTimeout(() => btnCopySVG.textContent = originalText, 1500);
             }
             
             document.body.removeChild(textArea);
+        });
+
+        btnInvertColors.addEventListener('click', () => {
+            const currentBg = bgColorPicker.value;
+            bgColorPicker.value = fgColorPicker.value;
+            fgColorPicker.value = currentBg;
+            draw();
         });
 
         // Shared Preset Application Logic
@@ -1324,7 +1311,6 @@
             if(p.rot !== undefined) rotSlider.value = p.rot;
             if(p.spread !== undefined) spreadSlider.value = p.spread;
             if(p.groupRot !== undefined) groupRotSlider.value = p.groupRot;
-            if(p.smooth !== undefined) smoothSlider.value = p.smooth;
             
             if(p.kalMode !== undefined) { 
                 kalMode.value = p.kalMode; kalMode.dispatchEvent(new Event('change')); 
@@ -1367,7 +1353,7 @@
         btnSave.addEventListener('click', () => {
             const preset = {
                 count: countSlider.value, rot: rotSlider.value, spread: spreadSlider.value,
-                groupRot: groupRotSlider.value, smooth: smoothSlider.value,
+                groupRot: groupRotSlider.value,
                 kalMode: kalMode.value, kalSides: kalSidesSlider.value, kalMirrors: kalMirrorsSlider.value,
                 tileType: tileTypeSelect.value, density: densitySlider.value,
                 masterScale: masterScaleSlider.value, scale: scaleSlider.value,
@@ -1419,7 +1405,7 @@
                 p.count = [1, 2, 4][Math.floor(Math.random() * 3)];
                 p.rot = [0, 90, 180][Math.floor(Math.random() * 3)];
                 p.spread = Math.floor(Math.random() * 50) - 10;
-                p.groupRot = 0; p.smooth = 0;
+                p.groupRot = 0;
                 p.kalMode = 'local';
                 p.kalSides = 4;
                 p.tileType = 'grid';
@@ -1434,7 +1420,7 @@
                 p.count = [4, 5, 6][Math.floor(Math.random() * 3)];
                 p.rot = 0;
                 p.spread = Math.floor(Math.random() * 30) + 10;
-                p.groupRot = 0; p.smooth = Math.floor(Math.random() * 10);
+                p.groupRot = 0;
                 p.kalMode = 'none';
                 p.tileType = ['brickRow', 'hexCol'][Math.floor(Math.random() * 2)];
                 p.density = Math.floor(Math.random() * 60) + 60;
@@ -1447,7 +1433,7 @@
                 p.count = [1, 2, 6][Math.floor(Math.random() * 3)];
                 p.rot = [0, 60, 180][Math.floor(Math.random() * 3)];
                 p.spread = Math.floor(Math.random() * 60) - 20;
-                p.groupRot = 0; p.smooth = 0;
+                p.groupRot = 0;
                 p.kalMode = 'global';
                 p.kalMirrors = [6, 12, 18][Math.floor(Math.random() * 3)];
                 p.tileType = ['hexRow', 'hexCol'][Math.floor(Math.random() * 2)];
@@ -1459,7 +1445,7 @@
                 p.count = [2, 4][Math.floor(Math.random() * 2)];
                 p.rot = 180;
                 p.spread = 20;
-                p.groupRot = 0; p.smooth = 0;
+                p.groupRot = 0;
                 p.kalMode = 'local'; p.kalSides = [3, 6][Math.floor(Math.random() * 2)];
                 p.tileType = 'hexRow';
                 p.density = Math.floor(Math.random() * 40) + 30; // Very dense
@@ -1516,8 +1502,8 @@
             { "count": "1", "rot": "0", "spread": "-18", "kalMode": "global", "kalSides": "6", "kalMirrors": "17", "tileType": "hexCol", "density": "63", "masterScale": "100", "scale": "67", "bgColor": "#121212", "fgColor": "#ffffff", "altMode": "checker", "altRot": "90", "altFlipX": true, "altFlipY": false, "countVarType": "none", "countVarIntensity": "0", "countVarNoiseSize": "49", "scaleVarType": "lr", "scaleVarIntensity": "50", "scaleVarNoiseSize": "59", "rotVarType": "none", "rotVarIntensity": "0", "rotVarNoiseSize": "10" },
             { "count": "1", "rot": "0", "spread": "-18", "kalMode": "global", "kalSides": "6", "kalMirrors": "11", "tileType": "grid", "density": "38", "masterScale": "94", "scale": "76", "bgColor": "#ffffff", "fgColor": "#121212", "altMode": "checker", "altRot": "90", "altFlipX": true, "altFlipY": false, "countVarType": "none", "countVarIntensity": "0", "countVarNoiseSize": "49", "scaleVarType": "lr", "scaleVarIntensity": "50", "scaleVarNoiseSize": "59", "rotVarType": "none", "rotVarIntensity": "0", "rotVarNoiseSize": "10" },
             { "count": "1", "rot": "60", "spread": "-50", "kalMode": "global", "kalSides": "6", "kalMirrors": "8", "tileType": "brickCol", "density": "38", "masterScale": "109", "scale": "76", "bgColor": "#ffffff", "fgColor": "#121212", "altMode": "none", "altRot": "90", "altFlipX": true, "altFlipY": false, "countVarType": "noise", "countVarIntensity": "0", "countVarNoiseSize": "10", "scaleVarType": "lr", "scaleVarIntensity": "50", "scaleVarNoiseSize": "59", "rotVarType": "none", "rotVarIntensity": "0", "rotVarNoiseSize": "10" },
-            { "count": "4", "rot": "180", "spread": "28", "groupRot": "0", "smooth": "0", "kalMode": "global", "kalSides": "6", "kalMirrors": "12", "tileType": "hexRow", "density": "67", "masterScale": "24", "scale": "47", "bgColor": "#121212", "fgColor": "#ffffff", "altMode": "cols", "altRot": "180", "altFlipX": true, "altFlipY": false, "countVarType": "noise", "countVarIntensity": "7", "countVarNoiseSize": "22", "scaleVarType": "noise", "scaleVarIntensity": "58", "scaleVarNoiseSize": "137", "rotVarType": "none", "rotVarIntensity": "0", "rotVarNoiseSize": "18" },
-            { "count": "4", "rot": "180", "spread": "28", "groupRot": "0", "smooth": "0", "kalMode": "none", "kalSides": "6", "kalMirrors": "12", "tileType": "hexRow", "density": "67", "masterScale": "24", "scale": "47", "bgColor": "#121212", "fgColor": "#ffffff", "altMode": "rows", "altRot": "30", "altFlipX": true, "altFlipY": false, "countVarType": "lr", "countVarIntensity": "7", "countVarNoiseSize": "22", "scaleVarType": "noise", "scaleVarIntensity": "58", "scaleVarNoiseSize": "137", "rotVarType": "none", "rotVarIntensity": "0", "rotVarNoiseSize": "18" }
+            { "count": "4", "rot": "180", "spread": "28", "groupRot": "0", "kalMode": "global", "kalSides": "6", "kalMirrors": "12", "tileType": "hexRow", "density": "67", "masterScale": "24", "scale": "47", "bgColor": "#121212", "fgColor": "#ffffff", "altMode": "cols", "altRot": "180", "altFlipX": true, "altFlipY": false, "countVarType": "noise", "countVarIntensity": "7", "countVarNoiseSize": "22", "scaleVarType": "noise", "scaleVarIntensity": "58", "scaleVarNoiseSize": "137", "rotVarType": "none", "rotVarIntensity": "0", "rotVarNoiseSize": "18" },
+            { "count": "4", "rot": "180", "spread": "28", "groupRot": "0", "kalMode": "none", "kalSides": "6", "kalMirrors": "12", "tileType": "hexRow", "density": "67", "masterScale": "24", "scale": "47", "bgColor": "#121212", "fgColor": "#ffffff", "altMode": "rows", "altRot": "30", "altFlipX": true, "altFlipY": false, "countVarType": "lr", "countVarIntensity": "7", "countVarNoiseSize": "22", "scaleVarType": "noise", "scaleVarIntensity": "58", "scaleVarNoiseSize": "137", "rotVarType": "none", "rotVarIntensity": "0", "rotVarNoiseSize": "18" }
         ];
 
         btnRandomise.addEventListener('click', () => {
